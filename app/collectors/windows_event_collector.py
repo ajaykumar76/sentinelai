@@ -13,23 +13,28 @@ $ProgressPreference = 'SilentlyContinue'
 try {
     $startTime = (Get-Date).AddHours(-HOURS_PLACEHOLDER)
 
-    try {
-        $rawEvents = @(
-            Get-WinEvent -FilterHashtable @{
-                LogName   = 'Security'
-                Id        = @(4624, 4625, 4688)
-                StartTime = $startTime
-            } -MaxEvents MAX_EVENTS_PLACEHOLDER -ErrorAction Stop
-        )
-    }
-    catch {
-        if ($_.FullyQualifiedErrorId -like '*NoMatchingEventsFound*') {
-            $rawEvents = @()
+    $rawEvents = @()
+
+    foreach ($eventId in @(4624, 4625, 4688)) {
+        try {
+            $matchingEvents = @(
+                Get-WinEvent -FilterHashtable @{
+                    LogName   = 'Security'
+                    Id        = $eventId
+                    StartTime = $startTime
+                } -MaxEvents MAX_EVENTS_PLACEHOLDER -ErrorAction Stop
+            )
+
+            $rawEvents += $matchingEvents
         }
-        else {
-            throw
+        catch {
+            if ($_.FullyQualifiedErrorId -notlike '*NoMatchingEventsFound*') {
+                throw
+            }
         }
     }
+
+    $rawEvents = @($rawEvents | Sort-Object TimeCreated -Descending)
 
     $results = @(
         foreach ($event in $rawEvents) {
